@@ -472,3 +472,29 @@ img { display: block; max-width: 100%; }
 }
 .moment { scroll-margin-top: 96px; }
 @media (max-width: 600px) { .cal-month.quiet { display: none; } }
+
+/* calendar: kinds, golden birthday */
+.cal-day.marked.kind-birthday, .date-item.kind-birthday .date-day { }
+.cal-day.marked.kind-birthday { background: var(--gold); }
+.cal-day.marked.kind-holiday { background: #c98a97; }
+.cal-day.marked.golden { background: linear-gradient(135deg, #e7c77d, #b8935a); box-shadow: 0 0 0 2px #f3e2bf; }
+.cal-day.past { opacity: .45; }
+.date-item.kind-birthday .date-day, .date-item.kind-birthday .date-next { color: var(--gold); }
+.date-item.golden { background: linear-gradient(135deg, #fffaf0, #f7ead0); box-shadow: 0 10px 30px rgba(184, 147, 90, .22); }
+.golden-banner {
+  display: flex; align-items: center; gap: 22px; max-width: 640px; margin: 4px auto 34px; padding: 20px 28px; text-align: left;
+  border-radius: 20px; background: linear-gradient(120deg, #fff8e8, #f4e2b8 55%, #fff4dc); box-shadow: 0 18px 50px rgba(184, 147, 90, .25);
+  position: relative; overflow: hidden;
+}
+.golden-banner::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(105deg, transparent 35%, rgba(255,255,255,.65) 50%, transparent 65%); transform: translateX(-100%);
+  animation: shimmer 4.5s ease-in-out infinite 1s;
+}
+@keyframes shimmer { 0% { transform: translateX(-100%); } 45%, 100% { transform: translateX(100%); } }
+.golden-num { font-family: var(--serif); font-size: 64px; line-height: 1; color: #a77f3f; font-weight: 500; }
+.golden-body { display: flex; flex-direction: column; gap: 4px; }
+.golden-text { font-family: var(--script); font-size: clamp(28px, 3.6vw, 38px); color: #8f6a2f; line-height: 1.15; }
+.golden-when { font-size: 13px; letter-spacing: .14em; text-transform: uppercase; color: #a77f3f; }
+@media (prefers-reduced-motion: reduce) { .golden-banner::after { animation: none; } }
+@media (max-width: 600px) { .golden-banner { margin: 0 0 26px; padding: 16px 18px; gap: 14px; } .golden-num { font-size: 48px; } }

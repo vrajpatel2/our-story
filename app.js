@@ -331,63 +331,95 @@
 
   /* ---------- Our year: important dates on a rolling 12-month calendar ---------- */
   function renderDates(story) {
-    const list = (story.dates || []).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d.date || ""));
-    if (!list.length) return;
+    // each entry: "date": "YYYY-MM-DD" (first time, so years count up) or "MM-DD", or "dates": {"2027": "YYYY-MM-DD"} for days that move
+    const src = (story.dates || []).filter((d) => d.label && (d.date || d.dates));
+    if (!src.length) return;
     const today = new Date(); today.setHours(0, 0, 0, 0);
     const DAY = 86400000;
-    // next time each date comes around (today counts), and which anniversary that is
-    const items = list.map((d, idx) => {
-      const [y, m, day] = d.date.split("-").map(Number);
-      let next = new Date(today.getFullYear(), m - 1, day);
-      if (next < today) next = new Date(today.getFullYear() + 1, m - 1, day);
-      const years = next.getFullYear() - y;
-      return { ...d, idx, y, m, day, next, years, inDays: Math.round((next - today) / DAY) };
-    }).sort((a, b) => a.next - b.next);
-
-    const ordinal = (n) => n + (["th", "st", "nd", "rd"][(n % 100 - 20) % 10] || ["th", "st", "nd", "rd"][n % 100] || "th");
+    const evs = src.map((d, idx) => {
+      const m = /^(?:(\d{4})-)?(\d{2})-(\d{2})$/.exec(d.date || "");
+      return { ...d, idx, y: m && m[1] ? +m[1] : null, m: m ? +m[2] : null, day: m ? +m[3] : null };
+    });
+    const onYear = (e, year) => {          // the date this event falls on in a given year, or null
+      if (e.dates) { const v = e.dates[year]; return v ? new Date(v + "T00:00:00") : null; }
+      if (e.y && year < e.y) return null;
+      return new Date(year, e.m - 1, e.day);
+    };
+    const nextOf = (e) => {
+      for (let yr = today.getFullYear(); yr <= today.getFullYear() + 2; yr++) { const d = onYear(e, yr); if (d && d >= today) return d; }
+      return null;
+    };
+    const ordinal = (n) => { const v = n % 100; return n + (["th", "st", "nd", "rd"][(v - 20) % 10] || ["th", "st", "nd", "rd"][v] || "th"); };
     const fmt = (dt, o) => dt.toLocaleDateString("en-US", o);
+    const tagFor = (e, when) => {
+      if (!e.y) return "";
+      const n = when.getFullYear() - e.y;
+      if (e.kind === "birthday") return e.golden === when.getFullYear() ? "Golden birthday" : `${ordinal(n)} birthday`;
+      if (n === 0) return "The day itself";
+      return `${ordinal(n)} ${e.unit || "anniversary"}`;
+    };
+    const items = evs.map((e) => ({ e, next: nextOf(e) })).filter((x) => x.next).sort((a, b) => a.next - b.next);
+
+    // golden birthday banner when it is coming up (or today)
+    const gold = items.find((x) => x.e.golden && x.next.getFullYear() === x.e.golden);
+    const banner = $("#golden");
+    if (gold) {
+      const n = Math.round((gold.next - today) / DAY);
+      $("#golden-text").textContent = gold.e.goldenText || "Golden birthday";
+      $("#golden-when").textContent = (n === 0 ? "Today · " : n === 1 ? "Tomorrow · " : `In ${n} days · `) + fmt(gold.next, { month: "long", day: "numeric", year: "numeric" });
+      banner.hidden = false;
+    }
+
     const ol = $("#date-list");
-    items.forEach((it) => {
-      const li = el("li", "date-item"); li.dataset.key = it.idx;
+    ol.replaceChildren();
+    items.forEach(({ e, next }) => {
+      const li = el("li", "date-item kind-" + (e.kind || "ours") + (gold && gold.e === e ? " golden" : "")); li.dataset.key = e.idx;
       const when = el("div", "date-when");
-      when.append(el("span", "date-month", fmt(it.next, { month: "short" })), el("span", "date-day", String(it.day)));
+      when.append(el("span", "date-month", fmt(next, { month: "short" })), el("span", "date-day", String(next.getDate())));
       const body = el("div", "date-body");
-      body.append(el("span", "date-label", it.label));
-      const nth = it.years > 0 ? `${ordinal(it.years)} ${it.kind === "birthday" ? "birthday together" : "anniversary"}` : "";
-      const when2 = it.inDays === 0 ? "today" : it.inDays === 1 ? "tomorrow" : `in ${it.inDays} days`;
-      body.append(el("span", "date-meta", [it.note, String(it.y)].filter(Boolean).join(" · ")));
-      const nextLine = el("span", "date-next", nth ? `${nth}, ${when2}` : when2[0].toUpperCase() + when2.slice(1));
-      nextLine.title = fmt(it.next, { weekday: "long", month: "long", day: "numeric", year: "numeric" });
-      body.append(nextLine);
+      body.append(el("span", "date-label", e.label));
+      const sub = [e.note, e.y && e.kind !== "birthday" ? String(e.y) : ""].filter(Boolean).join(" · ");
+      if (sub) body.append(el("span", "date-meta", sub));
+      const n = Math.round((next - today) / DAY);
+      const rel = n === 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`;
+      const tag = tagFor(e, next);
+      const line = el("span", "date-next", tag ? `${tag}, ${rel}` : rel[0].toUpperCase() + rel.slice(1));
+      line.title = fmt(next, { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+      body.append(line);
       li.append(when, body);
       ol.append(li);
     });
 
-    // twelve months, starting with this one
+    // twelve months, starting with this one; every occurrence in the window is marked
     const cal = $("#cal");
-    const marks = new Map(items.map((it) => [`${it.next.getFullYear()}-${it.next.getMonth()}-${it.day}`, it]));
+    cal.replaceChildren();
     const start = new Date(today.getFullYear(), today.getMonth(), 1);
     for (let k = 0; k < 12; k++) {
       const first = new Date(start.getFullYear(), start.getMonth() + k, 1);
-      const month = el("div", "cal-month");
-      const hasMark = items.some((it) => it.next.getFullYear() === first.getFullYear() && it.next.getMonth() === first.getMonth());
-      if (!hasMark && k !== 0) month.classList.add("quiet");   // phones show only the months that matter
-      month.append(el("div", "cal-name", fmt(first, { month: "long" }) + (k === 0 || first.getMonth() === 0 ? " " + first.getFullYear() : "")));
+      const yr = first.getFullYear(), mo = first.getMonth();
+      const marks = new Map();
+      evs.forEach((e) => { const d = onYear(e, yr); if (d && d.getMonth() === mo) marks.set(d.getDate(), e); });
+      const month = el("div", "cal-month" + (marks.size || k === 0 ? "" : " quiet"));
+      month.append(el("div", "cal-name", fmt(first, { month: "long" }) + (k === 0 || mo === 0 ? " " + yr : "")));
       const grid = el("div", "cal-grid");
       "SMTWTFS".split("").forEach((c) => grid.append(el("span", "cal-dow", c)));
       for (let i = 0; i < first.getDay(); i++) grid.append(el("span", "cal-pad"));
-      const days = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+      const days = new Date(yr, mo + 1, 0).getDate();
       for (let d = 1; d <= days; d++) {
         const c = el("span", "cal-day", String(d));
-        const it = marks.get(`${first.getFullYear()}-${first.getMonth()}-${d}`);
-        if (it) { c.classList.add("marked"); c.title = it.label; c.dataset.key = it.idx; }
+        const e = marks.get(d);
+        if (e) {
+          c.classList.add("marked", "kind-" + (e.kind || "ours"));
+          if (e.golden === yr) c.classList.add("golden");
+          c.title = e.label; c.dataset.key = e.idx;
+        }
+        if (k === 0 && d < today.getDate()) c.classList.add("past");
         if (k === 0 && d === today.getDate()) c.classList.add("today");
         grid.append(c);
       }
       month.append(grid);
       cal.append(month);
     }
-    // hovering a date lights up its day, and the other way round
     const light = (key, on) => document.querySelectorAll(`#dates [data-key="${key}"]`).forEach((n) => n.classList.toggle("lit", on));
     document.querySelectorAll("#dates [data-key]").forEach((n) => {
       n.addEventListener("pointerenter", () => light(n.dataset.key, true));
