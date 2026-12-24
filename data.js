@@ -1,0 +1,1 @@
+/* The story is encrypted in story.bin */
