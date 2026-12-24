@@ -29,7 +29,7 @@
     <header class="hero">
       <div class="petals" aria-hidden="true"></div>
       <p class="hero-kicker">A story of</p>
-      <h1 class="hero-names"><span id="her-name"></span><span class="amp">&amp;</span><span id="his-name"></span></h1>
+      <h1 class="hero-names"><span id="his-name"></span><span class="amp">&amp;</span><span id="her-name"></span></h1>
       <p id="hero-line" class="hero-line"></p>
       <a href="#tabs" class="scroll-cue" aria-label="Scroll down"><span></span></a>
     </header>
@@ -38,6 +38,8 @@
       <button type="button" role="tab" data-tab="map" aria-controls="panel-map">Our map</button>
       <button type="button" role="tab" data-tab="journey" aria-controls="panel-journey">Our journey</button>
       <button type="button" role="tab" data-tab="relive" aria-controls="panel-relive" hidden>Relive it</button>
+      <button type="button" role="tab" data-tab="dates" aria-controls="panel-dates" hidden>Our dates</button>
+      <button type="button" role="tab" data-tab="race" aria-controls="panel-race" hidden>Race day</button>
       <button type="button" role="tab" data-tab="letter" aria-controls="panel-letter">For you</button>
     </nav>
 
@@ -112,6 +114,30 @@
       </section>
     </div>
 
+    <div id="panel-dates" class="tab-panel" role="tabpanel" data-panel="dates" hidden>
+      <section id="dates" class="dates" aria-labelledby="dates-title">
+        <p class="section-kicker">Our dates</p>
+        <h2 class="section-title" id="dates-title">Every year, these are ours</h2>
+        <div class="golden-banner" id="golden" hidden>
+          <span class="golden-num" aria-hidden="true">29</span>
+          <div class="golden-body">
+            <span class="golden-text" id="golden-text"></span>
+            <span class="golden-when" id="golden-when"></span>
+          </div>
+        </div>
+        <div class="next-up" id="next-up"></div>
+        <div class="legend-row" id="date-legend"></div>
+        <h3 class="dates-sub">The year at a glance</h3>
+        <div class="glance" id="glance"></div>
+        <h3 class="dates-sub">Month by month</h3>
+        <div class="agenda" id="agenda"></div>
+      </section>
+    </div>
+
+    <div id="panel-race" class="tab-panel" role="tabpanel" data-panel="race" hidden>
+      <section class="race" id="race" aria-labelledby="race-title"></section>
+    </div>
+
     <div id="panel-letter" class="tab-panel" role="tabpanel" data-panel="letter" hidden>
     <section id="countdown" class="countdown reveal" aria-label="Time since our first message">
       <p class="section-kicker">Since &ldquo;Hey Foram, how&rsquo;s it goin&rdquo;</p>
@@ -124,21 +150,6 @@
       </div>
       <p class="countdown-meta" id="countdown-meta"></p>
       <p class="countdown-more">and I want every one that comes next.</p>
-    </section>
-    <section id="dates" class="dates" aria-labelledby="dates-title" hidden>
-      <p class="section-kicker">Our year</p>
-      <h2 class="section-title" id="dates-title">Days worth celebrating</h2>
-      <div class="golden-banner" id="golden" hidden>
-        <span class="golden-num" aria-hidden="true">29</span>
-        <div class="golden-body">
-          <span class="golden-text" id="golden-text"></span>
-          <span class="golden-when" id="golden-when"></span>
-        </div>
-      </div>
-      <div class="dates-layout">
-        <ol class="date-list" id="date-list"></ol>
-        <div class="cal" id="cal" aria-hidden="true"></div>
-      </div>
     </section>
 
     <section id="letter" class="letter-wrap" aria-label="A letter for you">
