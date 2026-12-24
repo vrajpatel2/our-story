@@ -149,6 +149,7 @@
     renderRelive(story);
     renderDates(story);
     renderRace(story);
+    setupMotion();
     setupTabs();
     startCountdown(story);
     makePetals();
@@ -247,6 +248,39 @@
 
   /* ---------- Tabs (Map is the main view) ---------- */
   let mapRefresh = () => {};
+  /* ---------- Motion: things rise in as they scroll into view ---------- */
+  const riser = new IntersectionObserver((entries) => {
+    entries.forEach((e) => {
+      if (!e.isIntersecting) return;
+      const n = e.target, sib = n.parentElement ? [...n.parentElement.children].filter((c) => c.classList.contains("rise")) : [];
+      n.style.transitionDelay = Math.min(sib.indexOf(n), 6) * 60 + "ms";   // gentle stagger inside a group
+      n.classList.add("in");
+      riser.unobserve(n);
+    });
+  }, { threshold: 0.12, rootMargin: "0px 0px -6% 0px" });
+  function markRise() {
+    const sel = [".moment", ".next-card", ".glance-month", ".agenda-row", ".race-card", ".rp-race", ".still", ".number-tile",
+      ".place-chip", ".next3", ".race-hero", ".film", ".golden-banner", ".countdown-grid > div", ".letter"].join(",");
+    document.querySelectorAll(sel).forEach((n) => { if (!n.classList.contains("rise")) { n.classList.add("rise"); riser.observe(n); } });
+  }
+  function setupMotion() {
+    markRise();
+    const bar = $("#progress"), hero = document.querySelector(".hero");
+    let ticking = false;
+    const onScroll = () => {
+      if (ticking) return; ticking = true;
+      requestAnimationFrame(() => {
+        const h = document.documentElement.scrollHeight - innerHeight;
+        if (bar) bar.style.transform = `scaleX(${h > 0 ? scrollY / h : 0})`;
+        if (hero && scrollY < innerHeight * 1.2) hero.style.setProperty("--py", (scrollY * 0.25).toFixed(1) + "px");
+        ticking = false;
+      });
+    };
+    addEventListener("scroll", onScroll, { passive: true });
+    onScroll();
+    document.body.classList.add("motion-ready");
+  }
+
   /* ---------- Relive it: the proposal video (encrypted like the photos) ---------- */
   let reliveOpen = () => {}, reliveClose = () => {};
   function renderRelive(story) {
@@ -575,12 +609,39 @@
   }
 
   const TABS = ["map", "journey", "relive", "dates", "race", "letter"];
+  // sliding pill under the active tab
+  function moveInk() {
+    const nav = $("#tabs"), ink = $("#tab-ink"), b = nav && nav.querySelector('[aria-selected="true"]');
+    if (!b || !ink) return;
+    ink.style.width = b.offsetWidth + "px";
+    ink.style.transform = `translateX(${b.offsetLeft}px)`;
+    ink.style.height = b.offsetHeight + "px";
+    ink.style.top = b.offsetTop + "px";
+    ink.classList.add("ready");
+    const l = b.offsetLeft - nav.clientWidth / 2 + b.offsetWidth / 2;   // keep it in view on phones
+    if (nav.scrollWidth > nav.clientWidth) nav.scrollTo({ left: l, behavior: "smooth" });
+  }
+  window.addEventListener("resize", () => requestAnimationFrame(moveInk));
+  let currentTab = null;
   function showTab(name, scroll) {
     if (!TABS.includes(name)) name = "map";
+    const doc = document;
+    if (currentTab && currentTab !== name && doc.startViewTransition && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const target = name;
+      currentTab = name;
+      doc.startViewTransition(() => applyTab(target, scroll));
+      return;
+    }
+    currentTab = name;
+    applyTab(name, scroll);
+  }
+  function applyTab(name, scroll) {
     document.querySelectorAll(".tabs button").forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === name));
     document.querySelectorAll(".tab-panel").forEach((p) => (p.hidden = p.dataset.panel !== name));
     if (name === "map") requestAnimationFrame(mapRefresh);
     if (name === "relive") reliveOpen(); else reliveClose();
+    requestAnimationFrame(moveInk);
+    document.querySelectorAll(`[data-panel="${name}"] .rise:not(.in)`).forEach((n) => riser.observe(n));
     if (scroll) {
       const top = $("#tabs").getBoundingClientRect().top + window.scrollY;
       if (window.scrollY > top) window.scrollTo({ top, behavior: "instant" });
