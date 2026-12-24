@@ -37,6 +37,7 @@
     <nav id="tabs" class="tabs" role="tablist" aria-label="Sections">
       <button type="button" role="tab" data-tab="map" aria-controls="panel-map">Our map</button>
       <button type="button" role="tab" data-tab="journey" aria-controls="panel-journey">Our journey</button>
+      <button type="button" role="tab" data-tab="relive" aria-controls="panel-relive" hidden>Relive it</button>
       <button type="button" role="tab" data-tab="letter" aria-controls="panel-letter">For you</button>
     </nav>
 
@@ -85,6 +86,24 @@
       <div class="numbers-grid" id="numbers-grid"></div>
     </section>
 
+    </div>
+
+    <div id="panel-relive" class="tab-panel" role="tabpanel" data-panel="relive" hidden>
+      <section class="relive" aria-labelledby="relive-title">
+        <p class="relive-date" id="relive-date"></p>
+        <h2 class="section-title" id="relive-title"></h2>
+        <p class="relive-place" id="relive-place"></p>
+        <div class="film" id="film">
+          <img class="film-poster" id="film-poster" alt="">
+          <video class="film-video" id="film-video" playsinline controls preload="none" hidden></video>
+          <button type="button" class="film-play" id="film-play" aria-label="Play the video">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>
+          </button>
+          <div class="film-status" id="film-status" aria-live="polite"></div>
+        </div>
+        <p class="relive-caption" id="relive-caption"></p>
+        <a class="relive-link" id="relive-link" href="#journey">See the photos from that day</a>
+      </section>
     </div>
 
     <div id="panel-letter" class="tab-panel" role="tabpanel" data-panel="letter" hidden>

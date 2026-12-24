@@ -377,3 +377,41 @@ img { display: block; max-width: 100%; }
   .countdown-meta { font-size: 17px; }
   .countdown-more { font-size: 27px; }
 }
+
+/* ---------- Relive it (proposal video) ---------- */
+.relive { max-width: 1040px; margin: 0 auto; padding: 64px 20px 90px; text-align: center; }
+.relive-date { font-family: var(--sans); font-weight: 500; font-size: 13px; letter-spacing: .18em; text-transform: uppercase; color: var(--gold); margin: 0 0 6px; }
+.relive .section-title { margin-bottom: 4px; }
+.relive-place { font-family: var(--serif); font-style: italic; color: var(--muted); font-size: 20px; margin: 0 0 28px; }
+.film {
+  position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 18px; overflow: hidden; background: #1c1416;
+  box-shadow: 0 30px 80px rgba(80, 40, 50, .25);
+}
+.film-poster, .film-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.film-video { object-fit: contain; background: #000; }
+.film-poster { filter: saturate(1.05); transition: transform 6s ease; }
+.film:hover .film-poster { transform: scale(1.03); }
+.film::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, rgba(0,0,0,0) 40%, rgba(20,10,14,.35)); }
+.film:has(.film-video:not([hidden]))::after { display: none; }
+.film-play {
+  position: absolute; left: 50%; top: 50%; z-index: 2; width: 84px; height: 84px; margin: -42px 0 0 -42px; border-radius: 50%;
+  border: 1.5px solid rgba(255,255,255,.85); background: rgba(255,255,255,.18); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  display: grid; place-items: center; cursor: pointer; transition: transform .25s, background .25s;
+}
+.film-play:hover { transform: scale(1.06); background: rgba(255,255,255,.28); }
+.film-play:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
+.film-play svg { width: 34px; height: 34px; fill: #fff; margin-left: 5px; }
+.film-status {
+  position: absolute; left: 50%; top: 50%; z-index: 2; transform: translate(-50%, -50%); color: #fff;
+  font-family: var(--serif); font-style: italic; font-size: 20px; text-shadow: 0 2px 12px rgba(0,0,0,.5); max-width: 80%;
+}
+.relive-caption { font-family: var(--script); font-size: clamp(28px, 4vw, 40px); color: var(--rose); margin: 30px 0 6px; }
+.relive-link { display: inline-block; margin-top: 10px; font-size: 15px; color: var(--ink); text-decoration: none; border-bottom: 1px solid var(--rose); padding-bottom: 2px; }
+.relive-link:hover { color: var(--rose); }
+@media (max-width: 600px) {
+  .relive { padding: 44px 0 70px; }
+  .relive-date, .relive .section-title, .relive-place, .relive-caption, .relive-link { margin-left: 20px; margin-right: 20px; }
+  .film { border-radius: 0; }
+  .film-play { width: 68px; height: 68px; margin: -34px 0 0 -34px; }
+  .tabs button { font-size: 15px; padding: 6px 10px; }
+}

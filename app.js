@@ -146,6 +146,7 @@
 
     renderMap(story);
     renderNumbers(story);
+    renderRelive(story);
     setupTabs();
     startCountdown(story);
     makePetals();
@@ -244,12 +245,77 @@
 
   /* ---------- Tabs (Map is the main view) ---------- */
   let mapRefresh = () => {};
-  const TABS = ["map", "journey", "letter"];
+  /* ---------- Relive it: the proposal video (encrypted like the photos) ---------- */
+  let reliveOpen = () => {}, reliveClose = () => {};
+  function renderRelive(story) {
+    const v = story.video;
+    if (!v || !v.src) return;
+    document.querySelector('.tabs [data-tab="relive"]').hidden = false;
+    $("#relive-date").textContent = v.dateLabel || "";
+    $("#relive-title").textContent = v.title || "Relive it";
+    $("#relive-place").textContent = v.place || "";
+    $("#relive-caption").textContent = v.caption || "";
+    $("#relive-caption").hidden = !v.caption;
+    const link = $("#relive-link");
+    if (v.moment) link.addEventListener("click", (e) => {
+      e.preventDefault();
+      history.replaceState(null, "", "#journey"); showTab("journey");
+      const target = document.getElementById(v.moment);
+      if (target) requestAnimationFrame(() => target.scrollIntoView({ behavior: "smooth", block: "start" }));
+    });
+    else link.hidden = true;
+
+    const film = $("#film"), video = $("#film-video"), poster = $("#film-poster"), play = $("#film-play"), status = $("#film-status");
+    if (v.width && v.height) film.style.aspectRatio = `${v.width} / ${v.height}`;
+    if (v.poster) photoUrl(v.poster).then((u) => { poster.src = u; video.poster = u; }).catch(console.error);
+    let url = null, loading = null, wantPlay = false;
+    const setStatus = (t) => { status.textContent = t; film.classList.toggle("busy", !!t); };
+    function load() {
+      if (loading) return loading;
+      if (!MODE.encrypted) { url = v.src; return (loading = Promise.resolve(url)); }
+      loading = (async () => {
+        const res = await fetch(v.src);
+        if (!res.ok) throw new Error("Could not load the video");
+        const total = v.bytes || Number(res.headers.get("content-length")) || 0;
+        let buf;
+        if (res.body && total) {   // stream so we can show progress
+          const out = new Uint8Array(total), reader = res.body.getReader();
+          let got = 0;
+          for (;;) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            out.set(value, got); got += value.length;
+            if (wantPlay) setStatus(`Loading ${Math.min(99, Math.floor(got / total * 100))}%`);
+          }
+          buf = out.subarray(0, got);
+        } else buf = await res.arrayBuffer();
+        url = URL.createObjectURL(new Blob([await decrypt(buf)], { type: v.type || "video/mp4" }));
+        return url;
+      })();
+      loading.catch(() => { loading = null; });
+      return loading;
+    }
+    function start() {          // must run inside the tap so phones allow sound
+      video.src = url; video.hidden = false; poster.hidden = true; play.hidden = true; setStatus("");
+      video.play().catch(() => { play.hidden = false; });
+    }
+    play.addEventListener("click", () => {
+      if (url) return start();
+      wantPlay = true; play.hidden = true; setStatus("Loading…");
+      load().then(start)   // if the browser blocks autoplay here, start() shows the play button again
+        .catch(() => { setStatus("Couldn't load the video. Check the connection and tap to try again."); play.hidden = false; });
+    });
+    reliveOpen = () => { load().catch(() => {}); };   // start downloading as soon as she opens the tab
+    reliveClose = () => { if (!video.paused) video.pause(); };
+  }
+
+  const TABS = ["map", "journey", "relive", "letter"];
   function showTab(name, scroll) {
     if (!TABS.includes(name)) name = "map";
     document.querySelectorAll(".tabs button").forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === name));
     document.querySelectorAll(".tab-panel").forEach((p) => (p.hidden = p.dataset.panel !== name));
     if (name === "map") requestAnimationFrame(mapRefresh);
+    if (name === "relive") reliveOpen(); else reliveClose();
     if (scroll) {
       const top = $("#tabs").getBoundingClientRect().top + window.scrollY;
       if (window.scrollY > top) window.scrollTo({ top, behavior: "instant" });
