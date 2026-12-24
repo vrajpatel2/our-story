@@ -772,3 +772,38 @@ body { background:
   .motion-ready .rise { opacity: 1; transform: none; transition: none; }
   .tab-ink { transition: none; }
 }
+
+/* ---------- Our dates: a year of celebrations ---------- */
+.dates-lede { text-align: center; color: var(--muted); margin: -6px auto 22px; max-width: 34em; }
+.year-ribbon { max-width: 860px; margin: 0 auto 34px; padding: 34px 18px 30px; }
+.yr-track { position: relative; height: 6px; border-radius: 99px;
+  background: linear-gradient(90deg, #f3dde1, #f4e7d4 25%, #f6e2d6 50%, #eedde9 75%, #f3dde1); box-shadow: inset 0 1px 2px rgba(120,70,70,.12); }
+.yr-month { position: absolute; top: 14px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); transform: translateX(2px); }
+.yr-month::before { content: ""; position: absolute; left: -2px; top: -14px; width: 1px; height: 10px; background: rgba(150,100,95,.25); }
+.yr-dot { position: absolute; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: var(--k); border: 2px solid var(--paper);
+  box-shadow: 0 2px 6px rgba(120,70,70,.25); animation: dotpop .6s var(--ease) both; }
+.yr-dot.est { width: 8px; height: 8px; margin: -4px 0 0 -4px; opacity: .75; }
+.yr-dot.golden { width: 16px; height: 16px; margin: -8px 0 0 -8px; background: linear-gradient(135deg, #e9cf8f, #b8935a); }
+.yr-today { position: absolute; top: -12px; bottom: -12px; width: 2px; margin-left: -1px; background: var(--ink); border-radius: 2px; }
+.yr-today-label { position: absolute; bottom: calc(100% + 4px); left: 50%; transform: translateX(-50%); font-size: 10px; font-weight: 500; letter-spacing: .14em; text-transform: uppercase; color: var(--ink); white-space: nowrap; }
+@keyframes dotpop { from { transform: scale(0); } }
+.motion-ready .yr-dot:nth-child(odd) { animation-delay: .1s; } .motion-ready .yr-dot:nth-child(3n) { animation-delay: .2s; }
+@media (max-width: 760px) { .yr-month { font-size: 9px; letter-spacing: 0; } .yr-month:nth-child(even) { visibility: hidden; } .year-ribbon { padding: 30px 6px 26px; } }
+
+/* the day itself */
+.next-card.is-today { background: linear-gradient(140deg, #fff7f3, #fbe9ec); border-color: var(--k); box-shadow: 0 0 0 2px var(--k), var(--shadow-2); }
+.next-card.is-today .next-when { color: var(--k); font-weight: 600; }
+.next-confetti { position: absolute; right: 16px; bottom: 14px; color: var(--k); letter-spacing: .3em; animation: twinkle 1.8s ease-in-out infinite; }
+.next-card { position: relative; }
+@keyframes twinkle { 50% { opacity: .35; transform: translateY(-2px); } }
+.golden-banner.is-today { box-shadow: 0 0 0 2px #d9b874, 0 18px 50px rgba(184,147,90,.35); }
+.agenda-row.is-today { background: linear-gradient(90deg, #fff4ef, var(--paper)); box-shadow: 0 0 0 1px var(--k), var(--shadow-1); }
+.agenda-none { font-style: italic; }
+
+/* sprint weekends */
+.rp-sprint { display: inline-block; font-size: 10px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: #fff; background: #1d1b22; padding: 2px 8px; border-radius: 99px; }
+.rp-race .rp-sprint { position: absolute; right: 10px; bottom: 10px; }
+.rp-race.sprint { background-image: linear-gradient(135deg, transparent 88%, rgba(255,128,0,.12) 88%); }
+.rp-key { text-align: center; color: var(--muted); font-size: 14px; margin: -6px 0 16px; }
+.rp-key .rp-sprint { margin-right: 6px; vertical-align: 1px; }
+@media (prefers-reduced-motion: reduce) { .yr-dot, .next-confetti { animation: none; } }

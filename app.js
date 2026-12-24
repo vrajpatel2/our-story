@@ -375,13 +375,27 @@
     ours: { name: "Our anniversaries" }, birthday: { name: "Birthdays" },
     holiday: { name: "Holidays" }, festival: { name: "Festivals (dates change each year)" },
   };
+  let datesTimer = null, datesDay = null, datesStory = null;
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "visible" || !datesStory) return;
+    const t = new Date(); t.setHours(0, 0, 0, 0);
+    if (+t !== datesDay) renderDates(datesStory);
+  });
   function renderDates(story) {
+    datesStory = story;
     // fixed days: "date": "YYYY-MM-DD" (first time, years count up) or "MM-DD"
     // festivals that move: "usually", "months", "known": {"2027": ["start", "end"]} (shown as estimates)
     const src = (story.dates || []).filter((d) => d.label && (d.date || d.months));
     if (!src.length) return;
     document.querySelector('.tabs [data-tab="dates"]').hidden = false;
     const today = new Date(); today.setHours(0, 0, 0, 0);
+    $("#golden").hidden = true;
+    $("#golden").classList.remove("is-today");
+    // if the page stays open past midnight (or wakes up on a new day), redraw for the new day
+    clearTimeout(datesTimer);
+    const tomorrow = new Date(today); tomorrow.setDate(tomorrow.getDate() + 1);
+    datesTimer = setTimeout(() => renderDates(story), Math.min(tomorrow - Date.now() + 1000, 2 ** 31 - 1));
+    datesDay = +today;
     const DAY = 86400000;
     const MONTHS = Array.from({ length: 12 }, (_, i) => new Date(2000, i, 1).toLocaleDateString("en-US", { month: "long" }));
     const D = (iso) => new Date(iso + "T00:00:00");
@@ -406,13 +420,23 @@
         .filter((r) => r.end >= today).sort((x, y) => x.start - y.start);
       return k[0] || null;
     };
+    // festivals whose upcoming dates aren't filled in yet still show roughly where they fall
+    const lastKnown = (e) => {
+      const k = Object.values(e.known || {}).map((r) => ({ start: D(r[0]), end: D(r[r.length - 1]), est: true })).sort((x, y) => y.start - x.start);
+      return k[0] || null;
+    };
     const what = (e, when) => {            // "6th anniversary", "Golden birthday", ...
       if (!e.y) return e.kind === "festival" ? (e.days ? `${e.days} days` : "") : "";
       const n = when.getFullYear() - e.y;
       if (e.kind === "birthday") return e.golden === when.getFullYear() ? "Golden birthday" : `${ordinal(n)} birthday`;
       return n === 0 ? "The day itself" : `${ordinal(n)} ${e.unit || "anniversary"}`;
     };
-    const rel = (d) => { const n = Math.round((d - today) / DAY); return n <= 0 ? "Today" : n === 1 ? "Tomorrow" : `In ${n} days`; };
+    const rel = (d, end) => {
+      const n = Math.round((d - today) / DAY);
+      if (n < 0 && end) { const total = Math.round((end - d) / DAY) + 1; return `Happening now · day ${1 - n} of ${total}`; }
+      return n <= 0 ? "Today" : n === 1 ? "Tomorrow" : `In ${n} days`;
+    };
+    const isNow = (r) => r && r.start <= today && r.end >= today;
     const range = (r) => +r.start === +r.end ? short(r.start) : `${short(r.start)} – ${short(r.end)}`;
     const items = evs.map((e) => ({ e, next: nextOf(e) }));
     const upcoming = items.filter((x) => x.next).sort((x, y) => x.next.start - y.next.start);
@@ -421,15 +445,20 @@
     const gold = upcoming.find((x) => x.e.golden && x.next.start.getFullYear() === x.e.golden);
     if (gold) {
       $("#golden-text").textContent = gold.e.goldenText || "Golden birthday";
+      const today0 = isNow(gold.next);
+      $("#golden-text").textContent = today0 ? "Today is your golden birthday: 29 on the 29th" : (gold.e.goldenText || "Golden birthday");
       $("#golden-when").textContent = `${rel(gold.next.start)} · ${fmt(gold.next.start, { month: "long", day: "numeric", year: "numeric" })}`;
+      $("#golden").classList.toggle("is-today", today0);
       $("#golden").hidden = false;
     }
 
     // next up: the three closest
     const nu = $("#next-up"); nu.replaceChildren();
     upcoming.slice(0, 3).forEach(({ e, next }, i) => {
-      const c = el("div", `next-card kind-${e.kind}` + (i === 0 ? " first" : ""));
-      c.append(el("span", "next-when", rel(next.start)), el("span", "next-label", e.label),
+      const now = isNow(next);
+      const c = el("div", `next-card kind-${e.kind}` + (i === 0 ? " first" : "") + (now ? " is-today" : ""));
+      if (now) c.append(el("span", "next-confetti", "\u2726 \u2665 \u2726"));
+      c.append(el("span", "next-when", rel(next.start, next.end)), el("span", "next-label", e.label),
         el("span", "next-date", (next.est ? "About " : "") + fmt(next.start, { weekday: "short", month: "short", day: "numeric" }) + (+next.start !== +next.end ? " – " + short(next.end) : "")));
       const w = what(e, next.start); if (w) c.append(el("span", "next-what", w));
       nu.append(c);
@@ -447,8 +476,33 @@
     const put = (m, d, e, est) => { const k = `${m}-${d}`; if (!byDay.has(k)) byDay.set(k, []); byDay.get(k).push({ e, est }); };
     items.forEach(({ e, next }) => {
       if (e.m) put(e.m, e.day, e, false);
-      else if (next) for (let t = +next.start; t <= +next.end; t += DAY) { const d = new Date(t); put(d.getMonth() + 1, d.getDate(), e, true); }
+      else if (next || lastKnown(e)) for (let r = next || lastKnown(e), t = +r.start; t <= +r.end; t += DAY) { const d = new Date(t); put(d.getMonth() + 1, d.getDate(), e, true); }
     });
+
+    // the point of this tab: there is always something coming
+    const marked = byDay.size;
+    const monthsWith = new Set([...byDay.keys()].map((k) => +k.split("-")[0])).size;
+    const first = upcoming[0];
+    const lede = first && isNow(first.next)
+      ? `Today is one of them. ${marked} days to celebrate every year, across ${monthsWith} months.`
+      : `${marked} days to celebrate every year, across ${monthsWith} months. The next one is ${first ? rel(first.next.start).toLowerCase() : "coming"}.`;
+    $("#dates-lede").textContent = lede;
+    // a year-long ribbon: every marked day, and where we are today
+    const rb = $("#year-ribbon"); rb.replaceChildren();
+    const yearLen = 366, doy = (m, d) => Math.round((new Date(2000, m - 1, d) - new Date(2000, 0, 1)) / DAY);
+    const track = el("div", "yr-track");
+    MONTHS.forEach((mn, i) => { const t = el("span", "yr-month", mn.slice(0, 3)); t.style.left = (doy(i + 1, 1) / yearLen * 100) + "%"; track.append(t); });
+    byDay.forEach((hits, k) => {
+      const [m, d] = k.split("-").map(Number), h = hits[0];
+      const dot = el("span", `yr-dot kind-${h.e.kind}` + (h.est ? " est" : "") + (h.e.golden ? " golden" : ""));
+      dot.style.left = (doy(m, d) / yearLen * 100) + "%";
+      dot.title = hits.map((x) => x.e.label).join(", ");
+      track.append(dot);
+    });
+    const here = el("span", "yr-today"); here.style.left = (doy(today.getMonth() + 1, today.getDate()) / yearLen * 100) + "%";
+    here.append(el("span", "yr-today-label", "Today"));
+    track.append(here);
+    rb.append(track);
 
     // year at a glance
     const dim = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
@@ -489,10 +543,10 @@
       const sec = el("section", "agenda-month" + (mo === today.getMonth() + 1 ? " now" : "") + (rows.length ? "" : " empty"));
       sec.id = "agenda-" + mo;
       sec.append(el("h4", "agenda-name", MONTHS[mo - 1]));
-      if (!rows.length) { sec.append(el("p", "agenda-none", "Nothing marked yet")); ag.append(sec); continue; }
+      if (!rows.length) { sec.append(el("p", "agenda-none", "A quiet month, just us")); ag.append(sec); continue; }
       const ul = el("ul", "agenda-list");
       rows.sort((x, y) => x.sortDay - y.sortDay).forEach(({ e, next }) => {
-        const li = el("li", `agenda-row kind-${e.kind}`);
+        const li = el("li", `agenda-row kind-${e.kind}` + (isNow(next) ? " is-today" : ""));
         const date = el("div", "agenda-date");
         if (e.m) date.append(el("span", "ad-day", String(e.day)), el("span", "ad-mon", MONTHS[e.m - 1].slice(0, 3)));
         else {
@@ -511,7 +565,7 @@
         if (next) {
           const w = what(e, next.start);
           if (w && e.m) side.append(el("span", "as-what", w));
-          side.append(el("span", "as-when", rel(next.start)), el("span", "as-date", (next.est ? "about " : "") + fmt(next.start, { month: "short", day: "numeric", year: "numeric" })));
+          side.append(el("span", "as-when", rel(next.start, next.end)), el("span", "as-date", (next.est ? "about " : "") + fmt(next.start, { month: "short", day: "numeric", year: "numeric" })));
         }
         li.append(date, body, side);
         ul.append(li);
@@ -581,6 +635,12 @@
       const wrap = el("div", "race-pick");
       wrap.append(el("h3", "rp-title", "Which ones would you love?"),
         el("p", "rp-sub", "Tap the races you'd want to see. Pick as many as you like, then send them to me."));
+      const nSprint = R.races.filter((r) => r.sprint).length;
+      if (nSprint) {
+        const key = el("p", "rp-key");
+        key.append(el("span", "rp-sprint", "Sprint"), document.createTextNode(` ${nSprint} weekends add a short Saturday sprint race, so it's two races for one trip.`));
+        wrap.append(key);
+      }
       const grid = el("ul", "rp-grid");
       const sendBtn = el("button", "rp-send", "Send my picks to Vraj"); sendBtn.type = "button";
       const note = el("p", "rp-note");
@@ -592,6 +652,7 @@
         const past = D(r.end) < today;
         if (past) b.disabled = true;
         b.append(el("span", "rp-heart", "\u2665"), el("span", "rp-name", r.name), el("span", "rp-place", r.place), el("span", "rp-date", span(r.start, r.end)));
+        if (r.sprint) { b.classList.add("sprint"); b.append(el("span", "rp-sprint", "Sprint")); }
         b.addEventListener("click", () => {
           picks = picks.includes(r.name) ? picks.filter((x) => x !== r.name) : [...picks, r.name];
           b.setAttribute("aria-pressed", picks.includes(r.name));
