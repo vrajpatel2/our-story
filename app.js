@@ -28,7 +28,7 @@
     return crypto.subtle.decrypt({ name: "AES-GCM", iv: u.slice(0, 12) }, key, u.slice(12));
   }
   async function fetchDecrypted(url) {
-    const res = await fetch(url);
+    const res = await fetch(url, url === "story.bin" ? { cache: "no-cache" } : undefined);
     if (!res.ok) throw new Error("Could not load " + url);
     return decrypt(await res.arrayBuffer());
   }
@@ -119,6 +119,10 @@
   }
 
   function render(story) {
+    if (window.SITE_BUILD && document.documentElement.dataset.build !== window.SITE_BUILD) {
+      // the page and its scripts come from different updates: reload once to get a matching set
+      if (!sessionStorage.getItem("our-story-reloaded")) { sessionStorage.setItem("our-story-reloaded", "1"); location.reload(); return; }
+    }
     document.title = `For ${story.her}`;
     $("#her-name").textContent = story.her;
     $("#his-name").textContent = story.him;
@@ -144,16 +148,18 @@
     $("#letter-signoff").textContent = L.signoff || "";
     $("#letter-signature").textContent = L.signature || "";
 
-    renderMap(story);
-    renderNumbers(story);
-    renderRelive(story);
-    renderDates(story);
-    renderRace(story);
-    setupMotion();
-    setupTabs();
-    startCountdown(story);
-    makePetals();
-    document.querySelectorAll(".reveal").forEach((n) => reveal.observe(n));
+    // Each section on its own: if one breaks (say an old cached page after an update), the rest still opens.
+    const safe = (name, fn) => { try { fn(); } catch (e) { console.error("Section failed:", name, e); } };
+    safe("map", () => renderMap(story));
+    safe("numbers", () => renderNumbers(story));
+    safe("relive", () => renderRelive(story));
+    safe("dates", () => renderDates(story));
+    safe("race", () => renderRace(story));
+    safe("motion", () => setupMotion());
+    safe("tabs", () => setupTabs());
+    safe("countdown", () => startCountdown(story));
+    safe("petals", () => makePetals());
+    safe("reveal", () => document.querySelectorAll(".reveal").forEach((n) => reveal.observe(n)));
     $("#lock").hidden = true;
     $("#app").hidden = false;
   }
@@ -1145,9 +1151,14 @@
     if (saved) {
       try {
         const k = await crypto.subtle.importKey("raw", fromB64(saved), "AES-GCM", true, ["decrypt"]);
-        render(await unlockWith(k));
+        const story = await unlockWith(k);
+        render(story);
         return;
-      } catch { localStorage.removeItem(REMEMBER_KEY); }
+      } catch (e) {
+        // forget the saved key only if it really no longer opens the story
+        if (e && e.name === "OperationError") localStorage.removeItem(REMEMBER_KEY);
+        else console.error(e);
+      }
     }
 
     $("#lock").hidden = false;
@@ -1158,21 +1169,25 @@
       const btn = $("#lock-btn");
       btn.disabled = true;
       $("#lock-error").textContent = "";
+      let k, story;
       try {
-        const k = await deriveKey($("#lock-input").value);
-        const story = await unlockWith(k);
-        if ($("#lock-remember").checked) {
-          localStorage.setItem(REMEMBER_KEY, toB64(await crypto.subtle.exportKey("raw", k)));
-        }
-        render(story);
+        k = await deriveKey($("#lock-input").value);
+        story = await unlockWith(k);
       } catch (err) {
         console.warn(err);
-        $("#lock-error").textContent = "That's not it. Try again, my love.";
+        const wrong = err && err.name === "OperationError";   // AES-GCM says the key doesn't fit
+        $("#lock-error").textContent = wrong ? "That's not it. Try again, my love."
+          : "Couldn't load the page. Check the connection, refresh, and try again.";
         const card = $(".lock-card");
         card.classList.remove("shake"); void card.offsetWidth; card.classList.add("shake");
-      } finally {
         btn.disabled = false;
+        return;
       }
+      btn.disabled = false;
+      try {
+        if ($("#lock-remember").checked) localStorage.setItem(REMEMBER_KEY, toB64(await crypto.subtle.exportKey("raw", k)));
+      } catch (e) { console.error(e); }
+      render(story);
     });
   }
   start();
