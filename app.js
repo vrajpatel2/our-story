@@ -147,6 +147,7 @@
     renderMap(story);
     renderNumbers(story);
     renderRelive(story);
+    renderDates(story);
     setupTabs();
     startCountdown(story);
     makePetals();
@@ -256,13 +257,32 @@
     $("#relive-place").textContent = v.place || "";
     $("#relive-caption").textContent = v.caption || "";
     $("#relive-caption").hidden = !v.caption;
-    const link = $("#relive-link");
-    if (v.moment) link.addEventListener("click", (e) => {
+    const stills = (v.stills || []).filter(Boolean);
+    if (stills.length) {
+      const box = $("#stills");
+      stills.forEach((p, i) => {
+        const b = el("button", "still"); b.type = "button";
+        b.setAttribute("aria-label", `Photo ${i + 1} of ${stills.length} from the proposal`);
+        const img = el("img"); img.alt = ""; img._photo = p; lazy.observe(img);
+        b.append(img); b.addEventListener("click", () => openLightbox(stills, i, v.title));
+        box.append(b);
+      });
+      box.hidden = false;
+    }
+    const jumpTo = (id) => (e) => {
       e.preventDefault();
-      history.replaceState(null, "", "#journey"); showTab("journey");
-      const target = document.getElementById(v.moment);
-      if (target) requestAnimationFrame(() => target.scrollIntoView({ behavior: "smooth", block: "start" }));
-    });
+      history.replaceState(null, "", "#journey"); showTab("journey", true);
+      const t = document.getElementById(id);
+      if (t) setTimeout(() => t.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+    };
+    if (v.next && v.next.moment) {
+      $("#relive-next-title").textContent = v.next.text || "Next";
+      if (v.next.kicker) $(".relive-next-kicker").textContent = v.next.kicker;
+      $("#relive-next").hidden = false;
+      $("#relive-next").addEventListener("click", jumpTo(v.next.moment));
+    }
+    const link = $("#relive-link");
+    if (v.moment) link.addEventListener("click", jumpTo(v.moment));
     else link.hidden = true;
 
     const film = $("#film"), video = $("#film-video"), poster = $("#film-poster"), play = $("#film-play"), status = $("#film-status");
@@ -307,6 +327,73 @@
     });
     reliveOpen = () => { load().catch(() => {}); };   // start downloading as soon as she opens the tab
     reliveClose = () => { if (!video.paused) video.pause(); };
+  }
+
+  /* ---------- Our year: important dates on a rolling 12-month calendar ---------- */
+  function renderDates(story) {
+    const list = (story.dates || []).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d.date || ""));
+    if (!list.length) return;
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const DAY = 86400000;
+    // next time each date comes around (today counts), and which anniversary that is
+    const items = list.map((d, idx) => {
+      const [y, m, day] = d.date.split("-").map(Number);
+      let next = new Date(today.getFullYear(), m - 1, day);
+      if (next < today) next = new Date(today.getFullYear() + 1, m - 1, day);
+      const years = next.getFullYear() - y;
+      return { ...d, idx, y, m, day, next, years, inDays: Math.round((next - today) / DAY) };
+    }).sort((a, b) => a.next - b.next);
+
+    const ordinal = (n) => n + (["th", "st", "nd", "rd"][(n % 100 - 20) % 10] || ["th", "st", "nd", "rd"][n % 100] || "th");
+    const fmt = (dt, o) => dt.toLocaleDateString("en-US", o);
+    const ol = $("#date-list");
+    items.forEach((it) => {
+      const li = el("li", "date-item"); li.dataset.key = it.idx;
+      const when = el("div", "date-when");
+      when.append(el("span", "date-month", fmt(it.next, { month: "short" })), el("span", "date-day", String(it.day)));
+      const body = el("div", "date-body");
+      body.append(el("span", "date-label", it.label));
+      const nth = it.years > 0 ? `${ordinal(it.years)} ${it.kind === "birthday" ? "birthday together" : "anniversary"}` : "";
+      const when2 = it.inDays === 0 ? "today" : it.inDays === 1 ? "tomorrow" : `in ${it.inDays} days`;
+      body.append(el("span", "date-meta", [it.note, String(it.y)].filter(Boolean).join(" · ")));
+      const nextLine = el("span", "date-next", nth ? `${nth}, ${when2}` : when2[0].toUpperCase() + when2.slice(1));
+      nextLine.title = fmt(it.next, { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+      body.append(nextLine);
+      li.append(when, body);
+      ol.append(li);
+    });
+
+    // twelve months, starting with this one
+    const cal = $("#cal");
+    const marks = new Map(items.map((it) => [`${it.next.getFullYear()}-${it.next.getMonth()}-${it.day}`, it]));
+    const start = new Date(today.getFullYear(), today.getMonth(), 1);
+    for (let k = 0; k < 12; k++) {
+      const first = new Date(start.getFullYear(), start.getMonth() + k, 1);
+      const month = el("div", "cal-month");
+      const hasMark = items.some((it) => it.next.getFullYear() === first.getFullYear() && it.next.getMonth() === first.getMonth());
+      if (!hasMark && k !== 0) month.classList.add("quiet");   // phones show only the months that matter
+      month.append(el("div", "cal-name", fmt(first, { month: "long" }) + (k === 0 || first.getMonth() === 0 ? " " + first.getFullYear() : "")));
+      const grid = el("div", "cal-grid");
+      "SMTWTFS".split("").forEach((c) => grid.append(el("span", "cal-dow", c)));
+      for (let i = 0; i < first.getDay(); i++) grid.append(el("span", "cal-pad"));
+      const days = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+      for (let d = 1; d <= days; d++) {
+        const c = el("span", "cal-day", String(d));
+        const it = marks.get(`${first.getFullYear()}-${first.getMonth()}-${d}`);
+        if (it) { c.classList.add("marked"); c.title = it.label; c.dataset.key = it.idx; }
+        if (k === 0 && d === today.getDate()) c.classList.add("today");
+        grid.append(c);
+      }
+      month.append(grid);
+      cal.append(month);
+    }
+    // hovering a date lights up its day, and the other way round
+    const light = (key, on) => document.querySelectorAll(`#dates [data-key="${key}"]`).forEach((n) => n.classList.toggle("lit", on));
+    document.querySelectorAll("#dates [data-key]").forEach((n) => {
+      n.addEventListener("pointerenter", () => light(n.dataset.key, true));
+      n.addEventListener("pointerleave", () => light(n.dataset.key, false));
+    });
+    $("#dates").hidden = false;
   }
 
   const TABS = ["map", "journey", "relive", "letter"];

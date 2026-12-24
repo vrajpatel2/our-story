@@ -102,7 +102,13 @@
           <div class="film-status" id="film-status" aria-live="polite"></div>
         </div>
         <p class="relive-caption" id="relive-caption"></p>
-        <a class="relive-link" id="relive-link" href="#journey">See the photos from that day</a>
+        <div class="stills" id="stills" hidden></div>
+        <a class="relive-link" id="relive-link" href="#journey">See every photo from that trip</a>
+        <a class="relive-next" id="relive-next" href="#journey" hidden>
+          <span class="relive-next-kicker">Fifteen months later</span>
+          <span class="relive-next-title" id="relive-next-title"></span>
+          <span class="relive-next-arrow" aria-hidden="true">&rarr;</span>
+        </a>
       </section>
     </div>
 
@@ -118,6 +124,14 @@
       </div>
       <p class="countdown-meta" id="countdown-meta"></p>
       <p class="countdown-more">and I want every one that comes next.</p>
+    </section>
+    <section id="dates" class="dates" aria-labelledby="dates-title" hidden>
+      <p class="section-kicker">Our year</p>
+      <h2 class="section-title" id="dates-title">Days worth remembering</h2>
+      <div class="dates-layout">
+        <ol class="date-list" id="date-list"></ol>
+        <div class="cal" id="cal" aria-hidden="true"></div>
+      </div>
     </section>
 
     <section id="letter" class="letter-wrap" aria-label="A letter for you">
