@@ -119,6 +119,7 @@
   }
 
   function render(story) {
+    const safe = (name, fn) => { try { fn(); } catch (e) { console.error("Section failed:", name, e); } };
     if (window.SITE_BUILD && document.documentElement.dataset.build !== window.SITE_BUILD) {
       // the page and its scripts come from different updates: reload once to get a matching set
       if (!sessionStorage.getItem("our-story-reloaded")) { sessionStorage.setItem("our-story-reloaded", "1"); location.reload(); return; }
@@ -137,6 +138,7 @@
 
     const tl = $("#story");
     tl.replaceChildren(...story.moments.map((m) => renderMoment(story, m)));
+    safe("quiz", () => { const qz = quizBlock(story.quiz, "us"); const host = $("#us-quiz"); if (qz && host) host.replaceChildren(qz); });
 
     const L = story.letter || {};
     const paras = (L.paragraphs || []).filter((p) => p && !/^\s*\[placeholder\]/i.test(p));
@@ -149,7 +151,6 @@
     $("#letter-signature").textContent = L.signature || "";
 
     // Each section on its own: if one breaks (say an old cached page after an update), the rest still opens.
-    const safe = (name, fn) => { try { fn(); } catch (e) { console.error("Section failed:", name, e); } };
     safe("map", () => renderMap(story));
     safe("numbers", () => renderNumbers(story));
     safe("relive", () => renderRelive(story));
@@ -454,7 +455,7 @@
 
     // next up: the three closest
     const nu = $("#next-up"); nu.replaceChildren();
-    upcoming.slice(0, 3).forEach(({ e, next }, i) => {
+    upcoming.filter((x) => !(gold && x === gold)).slice(0, 3).forEach(({ e, next }, i) => {
       const now = isNow(next);
       const c = el("div", `next-card kind-${e.kind}` + (i === 0 ? " first" : "") + (now ? " is-today" : ""));
       if (now) c.append(el("span", "next-confetti", "\u2726 \u2665 \u2726"));
@@ -487,45 +488,47 @@
       ? `Today is one of them. ${marked} days to celebrate every year, across ${monthsWith} months.`
       : `${marked} days to celebrate every year, across ${monthsWith} months. The next one is ${first ? rel(first.next.start).toLowerCase() : "coming"}.`;
     $("#dates-lede").textContent = lede;
-    // a year-long ribbon: every marked day, and where we are today
-    const rb = $("#year-ribbon"); rb.replaceChildren();
-    const yearLen = 366, doy = (m, d) => Math.round((new Date(2000, m - 1, d) - new Date(2000, 0, 1)) / DAY);
-    const track = el("div", "yr-track");
-    MONTHS.forEach((mn, i) => { const t = el("span", "yr-month", mn.slice(0, 3)); t.style.left = (doy(i + 1, 1) / yearLen * 100) + "%"; track.append(t); });
-    byDay.forEach((hits, k) => {
-      const [m, d] = k.split("-").map(Number), h = hits[0];
-      const dot = el("span", `yr-dot kind-${h.e.kind}` + (h.est ? " est" : "") + (h.e.golden ? " golden" : ""));
-      dot.style.left = (doy(m, d) / yearLen * 100) + "%";
-      dot.title = hits.map((x) => x.e.label).join(", ");
-      track.append(dot);
-    });
-    const here = el("span", "yr-today"); here.style.left = (doy(today.getMonth() + 1, today.getDate()) / yearLen * 100) + "%";
-    here.append(el("span", "yr-today-label", "Today"));
-    track.append(here);
-    rb.append(track);
-
-    // year at a glance
-    const dim = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+    // year at a glance: 12 tiles that name what's in each month; tap one to open it below
     const glance = $("#glance"); glance.replaceChildren();
+    const inMonth = (mo) => {
+      const rows = [];
+      items.forEach(({ e, next }) => {
+        const r = e.m ? null : (next || lastKnown(e));
+        if (e.m === mo) rows.push({ e, next, day: e.day, est: false });
+        else if (!e.m && r && r.start.getMonth() + 1 === mo) rows.push({ e, next, day: r.start.getDate(), est: true });
+        else if (!e.m && !r && e.months[0] === mo) rows.push({ e, next, day: 0, est: true });
+      });
+      return rows.sort((x, y) => x.day - y.day);
+    };
+    const tiles = [];
     for (let mo = 1; mo <= 12; mo++) {
-      const card = el("button", "glance-month" + (mo === today.getMonth() + 1 ? " now" : "")); card.type = "button";
-      card.setAttribute("aria-label", `Jump to ${MONTHS[mo - 1]}`);
-      card.append(el("span", "glance-name", MONTHS[mo - 1].slice(0, 3)));
-      const g = el("span", "glance-grid");
-      for (let d = 1; d <= dim[mo - 1]; d++) {
-        const hits = byDay.get(`${mo}-${d}`);
-        const c = el("span", "g-day");
-        if (hits) {
-          const h = hits[0];
-          c.classList.add("on", `kind-${h.e.kind}`);
-          if (h.est) c.classList.add("est");
-          if (h.e.golden) c.classList.add("golden");
-          c.title = hits.map((x) => x.e.label + (x.est ? " (estimate)" : "")).join(", ");
-        }
-        g.append(c);
-      }
-      card.append(g);
-      card.addEventListener("click", () => { const t = document.getElementById("agenda-" + mo); if (t) t.scrollIntoView({ behavior: "smooth", block: "start" }); });
+      const rows = inMonth(mo);
+      const card = el("button", "glance-month" + (mo === today.getMonth() + 1 ? " now" : "") + (rows.length ? "" : " quiet")); card.type = "button";
+      card.setAttribute("role", "tab");
+      card.setAttribute("aria-label", `${MONTHS[mo - 1]}: ${rows.length ? rows.map((r) => r.e.label).join(", ") : "nothing marked"}`);
+      const head = el("span", "gl-head");
+      head.append(el("span", "glance-name", MONTHS[mo - 1]));
+      if (mo === today.getMonth() + 1) head.append(el("span", "gl-now", "Now"));
+      else if (rows.length) head.append(el("span", "gl-n", String(rows.length)));
+      card.append(head);
+      if (rows.length) {
+        const ul = el("span", "gl-list");
+        rows.slice(0, 3).forEach(({ e, day, est }) => {
+          const li = el("span", `gl-item kind-${e.kind}` + (e.golden ? " golden" : ""));
+          li.append(el("span", "gl-day", day ? (est ? "~" : "") + day : "~"), el("span", "gl-label", e.label + (e.days ? ` · ${e.days} nights` : "")));
+          ul.append(li);
+        });
+        if (rows.length > 3) ul.append(el("span", "gl-more", `+${rows.length - 3} more`));
+        const chips = el("span", "gl-chips");
+        rows.forEach(({ e, day, est }) => chips.append(el("span", `gl-chip kind-${e.kind}` + (e.golden ? " golden" : ""), day ? (est ? "~" : "") + day : "~")));
+        card.append(chips);
+        card.append(ul);
+        const bar = el("span", "gl-bar");
+        rows.forEach(({ e }) => { const seg = el("i", `kind-${e.kind}`); bar.append(seg); });
+        card.append(bar);
+      } else card.append(el("span", "gl-quiet", "A quiet month, just us"));
+      card.addEventListener("click", () => selectMonth(mo, true));
+      tiles.push(card);
       glance.append(card);
     }
 
@@ -573,6 +576,30 @@
       sec.append(ul);
       ag.append(sec);
     }
+
+    // the open month
+    let selMonth = null;
+    function selectMonth(mo, user) {
+      selMonth = ((mo - 1 + 12) % 12) + 1;
+      tiles.forEach((t, i) => { t.classList.toggle("sel", i + 1 === selMonth); t.setAttribute("aria-selected", i + 1 === selMonth); });
+      ag.querySelectorAll(".agenda-month").forEach((sec) => {
+        const on = sec.id === "agenda-" + selMonth;
+        sec.classList.toggle("sel", on);
+        if (on) { sec.classList.remove("swap"); void sec.offsetWidth; sec.classList.add("swap"); }
+      });
+      const n = inMonth(selMonth).length;
+      $("#md-name").textContent = MONTHS[selMonth - 1];
+      $("#md-count").textContent = n ? `${n} ${n === 1 ? "celebration" : "celebrations"}` : "Nothing marked";
+      if (user) {
+        const box = $("#month-detail").getBoundingClientRect();
+        if (box.top > innerHeight * 0.7 || box.top < 70) $("#month-detail").scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    }
+    $("#md-prev").onclick = () => selectMonth(selMonth - 1);
+    $("#md-next").onclick = () => selectMonth(selMonth + 1);
+    // open on this month, or the month of the next celebration if this one is quiet
+    const startMo = inMonth(today.getMonth() + 1).length || !upcoming[0] ? today.getMonth() + 1 : upcoming[0].next.start.getMonth() + 1;
+    selectMonth(startMo);
   }
 
   /* ---------- Race day: the F1 gift ---------- */
@@ -638,13 +665,13 @@
       const nSprint = R.races.filter((r) => r.sprint).length;
       if (nSprint) {
         const key = el("p", "rp-key");
-        key.append(el("span", "rp-sprint", "Sprint"), document.createTextNode(` ${nSprint} weekends add a short Saturday sprint race, so it's two races for one trip.`));
+        key.append(el("span", "rp-sprint", "Sprint"), document.createTextNode(` weekends have an extra short race on Saturday (${nSprint} in 2027)`));
         wrap.append(key);
       }
       const grid = el("ul", "rp-grid");
       const sendBtn = el("button", "rp-send", "Send my picks to Vraj"); sendBtn.type = "button";
       const note = el("p", "rp-note");
-      const sync = () => { sendBtn.disabled = !picks.length; sendBtn.textContent = picks.length ? `Send my ${picks.length} pick${picks.length > 1 ? "s" : ""} to Vraj` : "Send my picks to Vraj"; };
+      const sync = () => { sendBtn.disabled = !picks.length; wrap.classList.toggle("has-picks", picks.length > 0); sendBtn.textContent = picks.length ? `Send my ${picks.length} pick${picks.length > 1 ? "s" : ""} to Vraj` : "Send my picks to Vraj"; };
       R.races.forEach((r) => {
         const li = el("li");
         const b = el("button", "rp-race" + (fc && r.start === fc.start ? " fc" : "")); b.type = "button";
@@ -677,8 +704,10 @@
         catch { note.textContent = text; }
       });
       sync();
-      wrap.append(grid, sendBtn, note);
+      const actions = el("div", "rp-actions"); actions.append(sendBtn, note);
+      wrap.append(grid, actions);
       box.append(wrap);
+      const tq = quizBlock(R.trivia, "race"); if (tq) box.append(tq);
     }
   }
 
@@ -694,6 +723,76 @@
       const j = await res.json().catch(() => ({}));
       return res.ok && String(j.success) !== "false";
     } catch (e) { console.warn(e); return false; }
+  }
+
+  /* ---------- Trivia (shared by Race day and Our journey) ---------- */
+  function quizBlock(cfg, theme) {
+    const qs = (cfg && cfg.questions || []).filter((q) => q.q && q.options && q.options.length > 1);
+    if (!qs.length) return null;
+    const box = el("section", `quiz quiz-${theme}`);
+    const launch = el("button", "quiz-launch"); launch.type = "button";
+    const lt = el("span", "ql-text");
+    lt.append(el("span", "ql-kicker", `${qs.length} questions`), el("span", "ql-title", cfg.title || "Trivia"), el("span", "ql-intro", cfg.intro || ""));
+    launch.append(lt, el("span", "ql-go", "Play"));
+    const stage = el("div", "quiz-stage"); stage.hidden = true;
+    box.append(launch, stage);
+    let i = 0, score = 0;
+    const dots = () => { const d = el("div", "quiz-dots"); qs.forEach((_, k) => d.append(el("i", k < i ? "done" : k === i ? "cur" : ""))); return d; };
+    function show() {
+      stage.replaceChildren();
+      const card = el("div", "quiz-card");
+      const head = el("div", "quiz-head");
+      head.append(el("span", "quiz-count", `${i + 1} / ${qs.length}`), dots());
+      const q = qs[i];
+      card.append(head, el("h4", "quiz-q", q.q));
+      const opts = el("div", "quiz-opts");
+      const after = el("div", "quiz-after"); after.hidden = true;
+      q.options.forEach((o, k) => {
+        const b = el("button", "quiz-opt", o); b.type = "button";
+        b.addEventListener("click", () => {
+          if (opts.classList.contains("answered")) return;
+          opts.classList.add("answered");
+          const right = k === q.answer;
+          if (right) score++;
+          b.classList.add(right ? "right" : "wrong");
+          opts.children[q.answer].classList.add("right");
+          after.append(el("p", "quiz-verdict " + (right ? "yes" : "no"), right ? "Yes!" : `Not quite. The answer is ${q.options[q.answer]}.`));
+          if (q.fact) after.append(el("p", "quiz-fact", q.fact));
+          if (q.photo) {
+            const img = el("img", "quiz-photo"); img.alt = "";
+            photoUrl(q.photo).then((u) => { img.src = u; img.onload = () => img.classList.add("in"); }).catch(console.error);
+            img.addEventListener("click", () => openLightbox([q.photo], 0, ""));
+            after.append(img);
+          }
+          const next = el("button", "quiz-next", i + 1 < qs.length ? "Next question" : "See my score"); next.type = "button";
+          next.addEventListener("click", () => { i++; i < qs.length ? show() : finish(); });
+          after.append(next);
+          after.hidden = false;
+        });
+        opts.append(b);
+      });
+      card.append(opts, after);
+      card.classList.add("swap");
+      stage.append(card);
+    }
+    function finish() {
+      stage.replaceChildren();
+      const card = el("div", "quiz-card quiz-end swap");
+      const pct = score / qs.length;
+      card.append(el("span", "quiz-score", `${score}/${qs.length}`),
+        el("p", "quiz-end-text", pct === 1 ? "Perfect score." : pct >= .75 ? "So close to perfect." : pct >= .5 ? "Not bad at all." : "We'll call that a warm-up lap."));
+      const again = el("button", "quiz-next", "Play again"); again.type = "button";
+      again.addEventListener("click", () => { i = 0; score = 0; show(); });
+      card.append(again);
+      stage.append(card);
+    }
+    launch.addEventListener("click", () => {
+      const open = stage.hidden;
+      stage.hidden = !open; box.classList.toggle("open", open);
+      launch.querySelector(".ql-go").textContent = open ? "Close" : "Play";
+      if (open && !stage.firstChild) show();
+    });
+    return box;
   }
 
   const TABS = ["map", "journey", "relive", "dates", "race", "letter"];
@@ -1074,11 +1173,15 @@
     tabs.querySelector('[data-view="all"]').setAttribute("aria-pressed", "true");
     const setHint = () => {
       $("#map-hint").textContent = picking ? "Tap any country to add it to your next three. Drag to spin, pinch to zoom."
-        : "Drag to spin the globe, pinch or scroll to zoom. Tap a heart to see our photos from there.";
+        : "Drag to spin \u00b7 tap a heart to see our photos";
     };
 
     // Place lists, split into domestic and international
-    const list = $("#map-places");
+    const list0 = $("#map-places");
+    const more = el("details", "places-more");
+    more.append(el("summary", "", `See all ${dom.length + intl.length} places`));
+    const list = el("div", "places-inner");
+    more.append(list); list0.append(more);
     [["Domestic", dom], ["International", intl]].forEach(([title, arr]) => {
       if (!arr.length) return;
       const box = el("div", "place-group");

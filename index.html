@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html data-build="b12b529c7a" lang="en">
+<html data-build="637fb4959a" lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Great+Vibes&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=3fcfd7684c">
+  <link rel="stylesheet" href="style.css?v=cd92019c95">
 </head>
 <body>
   <!-- Password screen (only used in the encrypted build) -->
@@ -47,6 +47,7 @@
 
     <div id="panel-journey" class="tab-panel" role="tabpanel" data-panel="journey" hidden>
       <section id="story" class="timeline" aria-label="Our story"></section>
+      <div id="us-quiz" class="us-quiz"></div>
     </div>
 
     <div id="panel-map" class="tab-panel" role="tabpanel" data-panel="map">
@@ -121,7 +122,6 @@
         <p class="section-kicker">Our dates</p>
         <h2 class="section-title" id="dates-title">Something to celebrate, all year long</h2>
         <p class="dates-lede" id="dates-lede"></p>
-        <div class="year-ribbon" id="year-ribbon" aria-hidden="true"></div>
         <div class="golden-banner" id="golden" hidden>
           <span class="golden-num" aria-hidden="true">29</span>
           <div class="golden-body">
@@ -132,9 +132,16 @@
         <div class="next-up" id="next-up"></div>
         <div class="legend-row" id="date-legend"></div>
         <h3 class="dates-sub">The year at a glance</h3>
-        <div class="glance" id="glance"></div>
-        <h3 class="dates-sub">Month by month</h3>
-        <div class="agenda" id="agenda"></div>
+        <p class="dates-hint">Tap a month to see its days up close.</p>
+        <div class="glance" id="glance" role="tablist" aria-label="Months"></div>
+        <div class="month-detail" id="month-detail">
+          <div class="md-head">
+            <button type="button" class="md-nav" id="md-prev" aria-label="Previous month">&#8249;</button>
+            <div class="md-title"><span id="md-name"></span><span class="md-count" id="md-count"></span></div>
+            <button type="button" class="md-nav" id="md-next" aria-label="Next month">&#8250;</button>
+          </div>
+          <div class="agenda" id="agenda"></div>
+        </div>
       </section>
     </div>
 
@@ -181,11 +188,11 @@
     <p class="lb-count" id="lb-count"></p>
   </div>
 
-  <script src="config.js?v=b12b529c7a"></script>
+  <script src="config.js?v=637fb4959a"></script>
   <script src="data.js?v=1f68048102"></script>
   <script src="vendor/d3-array.min.js?v=468f7b9ed3"></script>
   <script src="vendor/d3-geo.min.js?v=1ea4c9608d"></script>
   <script src="world-geo.js?v=ab31e113d1"></script>
-  <script src="app.js?v=77959ec61a"></script>
+  <script src="app.js?v=a71de104b1"></script>
 </body>
 </html>
