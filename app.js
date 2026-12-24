@@ -603,6 +603,13 @@
       sendBtn.addEventListener("click", async () => {
         const order = R.races.map((r) => r.name).filter((n) => picks.includes(n));
         const text = `My F1 2027 picks: ${order.join(", ")}`;
+        if (story.notifyEmail) {
+          sendBtn.disabled = true; note.textContent = "Sending\u2026";
+          const ok = await emailPicks(story, `${story.her}'s F1 2027 picks`, order.join(", "));
+          sendBtn.disabled = false;
+          if (ok) { note.textContent = `Sent! ${story.him} will get your picks by email.`; return; }
+          note.textContent = "Couldn't send by email, so here's another way.";
+        }
         if (story.sendTo) { location.href = `sms:${story.sendTo}&body=${encodeURIComponent(text)}`; return; }
         try { if (navigator.share) { await navigator.share({ text }); return; } } catch (e) { if (e.name === "AbortError") return; }
         try { await navigator.clipboard.writeText(text); note.textContent = "Copied. Paste it in a message to Vraj."; }
@@ -612,6 +619,20 @@
       wrap.append(grid, sendBtn, note);
       box.append(wrap);
     }
+  }
+
+  /* ---------- Email Vraj her picks (FormSubmit; the address lives only in the encrypted story) ---------- */
+  async function emailPicks(story, subject, text) {
+    if (!story.notifyEmail) return false;
+    try {
+      const res = await fetch("https://formsubmit.co/ajax/" + encodeURIComponent(story.notifyEmail), {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ _subject: subject, _template: "box", _captcha: "false", from: story.her, picks: text }),
+      });
+      const j = await res.json().catch(() => ({}));
+      return res.ok && String(j.success) !== "false";
+    } catch (e) { console.warn(e); return false; }
   }
 
   const TABS = ["map", "journey", "relive", "dates", "race", "letter"];
@@ -1083,6 +1104,14 @@
       const text = `My next ${picks.length === 1 ? "adventure" : picks.length + " adventures"} with you: ` +
         picks.map((n, i) => `${i + 1}. ${n}`).join("  ") + "  \u2764\ufe0f";
       const note = $("#next3-note");
+      if (story.notifyEmail) {
+        const btn = $("#next3-send");
+        btn.disabled = true; note.textContent = "Sending\u2026";
+        const ok = await emailPicks(story, `${story.her}'s next three places`, text);
+        btn.disabled = false;
+        if (ok) { note.textContent = `Sent! ${story.him} will get your picks by email.`; return; }
+        note.textContent = "Couldn't send by email, so here's another way.";
+      }
       if (story.sendTo) { // opens Messages addressed to Vraj (iPhone and Mac)
         location.href = `sms:${encodeURIComponent(story.sendTo)}&body=${encodeURIComponent(text)}`;
         note.textContent = "Opening Messages\u2026";
