@@ -94,6 +94,8 @@
     if (photos.length) {
       const grid = el("div", "gallery");
       const shown = photos.slice(0, 7);
+      const rest = shown.length - 1, cols = ({ 2: 2, 4: 4 })[rest] || 3;   // no lonely last thumbnail
+      grid.style.setProperty("--cols", cols);
       shown.forEach((p, i) => {
         const btn = el("button", "thumb");
         btn.type = "button";
@@ -133,6 +135,10 @@
     tl.replaceChildren(...story.moments.map((m) => renderMoment(story, m)));
 
     const L = story.letter || {};
+    const paras = (L.paragraphs || []).filter((p) => p && !/^\s*\[placeholder\]/i.test(p));
+    L.paragraphs = paras;
+    const letterWrap = document.querySelector(".letter-wrap");
+    if (letterWrap) letterWrap.hidden = !paras.length;   // no letter yet: show nothing rather than filler
     $("#letter-greeting").textContent = L.greeting || "";
     $("#letter-body").replaceChildren(...(L.paragraphs || []).map((p) => el("p", "", p)));
     $("#letter-signoff").textContent = L.signoff || "";
@@ -294,7 +300,7 @@
       canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
       canvas.style.width = W + "px"; canvas.style.height = H + "px";
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      R0 = Math.min(W, H) * 0.44;
+      R0 = Math.min(W, H) * 0.46;
     }
     const setProj = () => proj.rotate([-center[0], -center[1]]).scale(R0 * zoom).translate([W / 2, H / 2]);
     const visible = (lonlat) => d3.geoDistance(lonlat, center) < Math.PI / 2 - 0.02;
@@ -579,10 +585,12 @@
       g.append(...buttons);
       return g;
     };
+    const allAbroad = btn("All", "international");
+    allAbroad.append(el("span", "only-narrow", " abroad"));   // titles are hidden on phones, so say it
     tabs.append(
       group("", btn("Everywhere", "all")),
       group("Domestic", btn(home, "domestic")),
-      group("International", btn("All", "international"), ...intlRegions.map((r) => btn(r, "r:" + r, "sub"))));
+      group("International", allAbroad, ...intlRegions.map((r) => btn(r, "r:" + r, "sub"))));
     tabs.querySelector('[data-view="all"]').setAttribute("aria-pressed", "true");
     const setHint = () => {
       $("#map-hint").textContent = picking ? "Tap any country to add it to your next three. Drag to spin, pinch to zoom."
