@@ -965,3 +965,69 @@ body { background:
   .quiz-q { font-size: 21px; }
   .quiz-card { padding: 18px; }
 }
+
+/* =====================================================================
+   Liquid glass (rose with gold accents): a soft moving glow behind,
+   one frosted panel per section, flat content inside.
+   ===================================================================== */
+body.glass { background: #f7ece6; }
+.glass-bg { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.glass-bg i { position: absolute; border-radius: 50%; filter: blur(70px); opacity: .75; will-change: transform; }
+.glass-bg i:nth-child(1) { width: 60vmax; height: 60vmax; left: -15vmax; top: -10vmax; background: #f2c4cf; animation: gdrift1 26s ease-in-out infinite alternate; }
+.glass-bg i:nth-child(2) { width: 50vmax; height: 50vmax; right: -18vmax; top: 20vh; background: #f3d9ad; animation: gdrift2 32s ease-in-out infinite alternate; }
+.glass-bg i:nth-child(3) { width: 45vmax; height: 45vmax; left: 20vw; bottom: -20vmax; background: #e8cde4; animation: gdrift1 38s ease-in-out infinite alternate-reverse; }
+@keyframes gdrift1 { to { transform: translate3d(10vmax, 8vmax, 0) scale(1.08); } }
+@keyframes gdrift2 { to { transform: translate3d(-12vmax, -6vmax, 0) scale(1.12); } }
+
+body.glass .gpanel {
+  position: relative; max-width: 1040px; margin: 0 auto 26px; padding: 34px 36px 36px; border-radius: 34px;
+  background: linear-gradient(160deg, rgba(255,255,255,.66), rgba(255,255,255,.38));
+  border: 1px solid rgba(255,255,255,.78);
+  box-shadow: 0 1px 0 rgba(255,255,255,.95) inset, 0 -1px 0 rgba(255,255,255,.25) inset, 0 24px 60px rgba(120,70,80,.12);
+}
+@media (min-width: 761px) {
+  body.glass .gpanel { backdrop-filter: blur(22px) saturate(1.5); -webkit-backdrop-filter: blur(22px) saturate(1.5); }
+}
+body.glass .gpanel::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: radial-gradient(120% 60% at 15% 0%, rgba(255,255,255,.55), transparent 55%); }
+body.glass .gpanel > * { position: relative; }
+body.glass .gpanel-title { font-size: 11px; font-weight: 500; letter-spacing: .28em; text-transform: uppercase; color: var(--rose); margin: 0 0 6px; text-align: center; font-family: var(--sans); }
+
+/* flat content inside the glass */
+body.glass .gpanel :is(.next-card, .glance-month, .agenda-row, .race-card, .rp-race, .number-tile, .place-chip, .countdown-grid > div, .next3-slots li) {
+  background: rgba(255,255,255,.55) !important; box-shadow: none !important; border-color: rgba(255,255,255,.85) !important;
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+body.glass .gpanel .month-detail { padding: 12px 0 0; background: none; border: 0; box-shadow: none; }
+body.glass .gpanel .glance-month.quiet { background: rgba(255,255,255,.28) !important; border-style: dashed !important; border-color: rgba(150,100,95,.2) !important; }
+body.glass .gpanel .glance-month.sel { box-shadow: 0 0 0 2px var(--rose) !important; }
+body.glass .gpanel .next-card { border-top: 3px solid var(--k) !important; }
+body.glass .gpanel .agenda-row { border-left: 4px solid var(--k) !important; }
+body.glass .gpanel .race-card { border-top: 3px solid #ff8000 !important; margin: 0 auto; }
+body.glass .gpanel .rp-race.fc { border-color: #ff8000 !important; }
+body.glass .gpanel .rp-race[aria-pressed=true] { border-color: #ff8000 !important; background: #fff4e8 !important; }
+body.glass .gpanel .number-tile { background: none !important; border: 0 !important; }
+body.glass .gpanel .number-tile + .number-tile { border-left: 1px solid rgba(150,100,95,.18) !important; }
+body.glass .golden-banner { box-shadow: 0 12px 34px rgba(184,147,90,.22); }
+
+/* sections that became panels */
+body.glass #next3.gpanel, body.glass #numbers.gpanel, body.glass .relive.gpanel, body.glass #countdown.gpanel, body.glass .race-pick.gpanel { max-width: 1040px; }
+body.glass #numbers.gpanel { padding: 30px 24px 26px; margin-bottom: 70px; }
+body.glass #next3.gpanel { max-width: 760px; margin-top: 10px; }
+body.glass #story.gpanel { max-width: 960px; padding-top: 50px; padding-bottom: 40px; }
+body.glass .relive.gpanel { margin-top: 30px; }
+body.glass #countdown.gpanel { margin-top: 30px; }
+body.glass .dates, body.glass .race { padding-top: 30px; }
+body.glass .race-pick.gpanel { margin-top: 26px; }
+body.glass .journey > .gpanel:first-child { margin-top: 10px; }
+body.glass .timeline::before { opacity: .8; }
+body.glass .moment::after { box-shadow: 0 0 0 6px rgba(255,250,247,.9), 0 0 0 9px rgba(192,106,124,.12); }
+
+@media (max-width: 760px) {
+  body.glass .gpanel, body.glass #story.gpanel { margin: 0 8px 14px; padding: 22px 12px 22px; border-radius: 24px;
+    background: linear-gradient(160deg, rgba(255,255,255,.74), rgba(255,255,255,.5)); }
+  body.glass #story.gpanel { padding: 30px 12px 24px; }
+  body.glass .dates, body.glass .race { padding-left: 0; padding-right: 0; }
+  body.glass .race-hero { margin-left: 8px; margin-right: 8px; }
+  body.glass #numbers.gpanel { padding: 22px 8px 18px; margin-bottom: 50px; }
+}
+@media (prefers-reduced-motion: reduce) { .glass-bg i { animation: none; } }

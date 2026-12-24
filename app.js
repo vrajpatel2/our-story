@@ -160,6 +160,7 @@
     safe("tabs", () => setupTabs());
     safe("countdown", () => startCountdown(story));
     safe("petals", () => makePetals());
+    safe("glass", () => glassify());
     safe("reveal", () => document.querySelectorAll(".reveal").forEach((n) => reveal.observe(n)));
     $("#lock").hidden = true;
     $("#app").hidden = false;
@@ -793,6 +794,32 @@
       if (open && !stage.firstChild) show();
     });
     return box;
+  }
+
+  /* ---------- Glass: group each tab into a few frosted panels ---------- */
+  function glassify() {
+    if (document.body.classList.contains("glass")) return;
+    document.body.classList.add("glass");
+    const bg = el("div", "glass-bg"); bg.setAttribute("aria-hidden", "true");
+    bg.append(el("i"), el("i"), el("i"));
+    document.body.prepend(bg);
+    const wrap = (host, from, to) => {
+      if (!host) return;
+      const kids = [...host.children];
+      const a = kids.findIndex((k) => k.matches(from)), z = to ? kids.findIndex((k) => k.matches(to)) : a;
+      if (a < 0 || z < a) return;
+      const panel = el("div", "gpanel");
+      host.insertBefore(panel, kids[a]);
+      kids.slice(a, z + 1).forEach((k) => panel.append(k));
+      return panel;
+    };
+    const dates = $("#dates");
+    wrap(dates, ".section-kicker", "#next-up");
+    const yr = wrap(dates, "#date-legend", "#month-detail");
+    if (yr) { const h = yr.querySelector(".dates-sub"); if (h) h.className = "gpanel-title"; }
+    wrap($("#race"), ".race-card", ".race-season");
+    wrap($("#journey"), ".section-title", "#map-hint");
+    ["#next3", "#numbers", "#story", ".relive", "#countdown", "#race .race-pick"].forEach((sel) => { const n = document.querySelector(sel); if (n) n.classList.add("gpanel"); });
   }
 
   const TABS = ["map", "journey", "relive", "dates", "race", "letter"];
